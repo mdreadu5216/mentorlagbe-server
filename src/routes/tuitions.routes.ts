@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { db } from "../config/db.js"
 import { attachUserIfPresent, verifyTutor } from "../middleware/auth.js"
-import type { TuitionDoc, UserDoc } from "../types/index.js"
+import type { ApplicationDoc, TuitionDoc, UserDoc } from "../types/index.js"
 import { badRequest, forbidden, notFound } from "../utils/api-error.js"
 import { asyncHandler } from "../utils/async-handler.js"
 import { toObjectId } from "../utils/object-id.js"
@@ -202,11 +202,38 @@ tuitionsRouter.get(
       .collection<UserDoc>("users")
       .findOne({ email: tuition.tutorEmail }, { projection: { name: 1, image: 1, bio: 1, plan: 1 } })
 
+    const [reviews, ratingStats] = await Promise.all([
+      db
+        .collection<ApplicationDoc>("applications")
+        .find({ tuitionId: String(tuition._id), "review.rating": { $exists: true } })
+        .sort({ "review.createdAt": -1 })
+        .limit(6)
+        .toArray(),
+      db
+        .collection<ApplicationDoc>("applications")
+        .aggregate<{ average: number; count: number }>([
+          { $match: { tuitionId: String(tuition._id), "review.rating": { $exists: true } } },
+          { $group: { _id: null, average: { $avg: "$review.rating" }, count: { $sum: 1 } } },
+        ])
+        .next(),
+    ])
+
     res.json({
       tuition: {
         ...serialize(tuition),
         alreadyApplied,
         isSaved,
+        rating: {
+          average: Number((ratingStats?.average ?? 0).toFixed(1)),
+          count: ratingStats?.count ?? 0,
+        },
+        reviews: reviews.map((application) => ({
+          id: String(application._id),
+          studentName: application.studentName,
+          rating: application.review?.rating ?? 0,
+          feedback: application.review?.feedback ?? "",
+          createdAt: application.review?.createdAt ?? null,
+        })),
         tutor: {
           name: tutor?.name ?? tuition.tutorName,
           image: tutor?.image ?? null,
