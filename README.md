@@ -2,7 +2,7 @@
 
 Express 5 + MongoDB + BetterAuth + JWT + Stripe API for the **MentorLagbe** tuition and mentorship marketplace.
 
-The Next.js client in `../tutorpoint-client` proxies `/api/*` to this server, so the browser and API always share an origin and BetterAuth cookies work without CORS configuration.
+The Next.js client in `../mentorlagbe-client` proxies `/api/*` to this server, so the browser and API always share an origin and BetterAuth cookies work without CORS configuration.
 
 ## Stack
 
